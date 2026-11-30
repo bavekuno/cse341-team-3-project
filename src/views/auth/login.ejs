@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<%- include('../partials/head') %>
+<body>
+<%- include('../partials/header') %>
+<main>
+    <h1>Login</h1>
+    <% if (typeof registered !== 'undefined' && registered) { %>
+        <p>Registration successful. Please log in.</p>
+    <% } %>
+    <% if (typeof error !== 'undefined' && error) { %>
+        <p role="alert"><%= error %></p>
+    <% } %>
+    <form action="/login" method="post">
+        <% if (typeof returnTo !== 'undefined' && returnTo) { %>
+            <input type="hidden" name="returnTo" value="<%= returnTo %>">
+        <% } %>
+        <div>
+            <label for="usernameOrEmail">Username or email</label>
+            <input id="usernameOrEmail" name="usernameOrEmail" type="text" required value="<%= (form && form.usernameOrEmail) || '' %>">
+        </div>
+        <div>
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" required>
+        </div>
+        <button type="submit">Log in</button>
+    </form>
+    <p><a href="/register">Create an account</a></p>
+</main>
+<%- include('../partials/footer') %>
+</body>
+</html>
