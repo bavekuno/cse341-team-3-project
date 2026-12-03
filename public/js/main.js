@@ -331,7 +331,17 @@ const hookTripsCatalog = async () => {
     };
 
     syncTripsFormFromUrl(regionSelect, seasonSelect, searchInput);
-    await loadTrips();
+    try {
+        await loadTrips();
+    } catch (e) {
+        if (errorEl) {
+            errorEl.hidden = false;
+            errorEl.textContent = 'Unable to load trips right now. Please try again in a moment.';
+        }
+        if (loadingEl) {
+            loadingEl.hidden = true;
+        }
+    }
 
     const updateUrlAndReload = (mutateParams) => {
         const url = new URL(window.location.href);

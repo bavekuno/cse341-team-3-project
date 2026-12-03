@@ -7,13 +7,29 @@ const router = Router();
  * @swagger
  * /api/trips:
  *   get:
- *     summary: Get all trips
+ *     summary: Get a paginated list of trips
  *     tags: [Trips]
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         required: false
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *         description: 1-based page number (default 1)
+ *       - in: query
+ *         name: limit
+ *         required: false
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 50
+ *         description: Page size (default 10, max 50)
  *     responses:
  *       200:
- *         description: A paginated list of trips
+ *         description: Paginated trips
  *       400:
- *         description: Invalid query parameters
+ *         description: Invalid page or limit parameter
  *       500:
  *         description: Failed to retrieve trips
  */
