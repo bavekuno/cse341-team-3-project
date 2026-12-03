@@ -4,8 +4,15 @@
 <section class="trips-catalog">
     <div class="trips-state" id="trips-loading">Loading trips...</div>
     <div class="trips-state trips-error" id="trips-error" hidden></div>
+    <div class="trips-state" id="trips-empty" hidden>No trips found.</div>
 
     <div class="routes-grid" id="trips-list"></div>
+
+    <div class="trips-pagination" id="trips-pagination" hidden>
+        <button type="button" id="trips-prev">Previous</button>
+        <span id="trips-page-info"></span>
+        <button type="button" id="trips-next">Next</button>
+    </div>
 
     <template id="trip-card-template">
         <div class="route-card">
