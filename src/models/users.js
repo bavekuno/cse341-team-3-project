@@ -6,6 +6,12 @@ const saltRounds = 12;
 
 const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
+const sanitizeUser = (userDoc) => {
+    const user = userDoc.toObject ? userDoc.toObject() : { ...userDoc };
+    delete user.passwordHash;
+    return user;
+};
+
 const createUser = async (userData) => {
     const { displayName, username, email, password } = userData;
 
@@ -50,10 +56,9 @@ const createUser = async (userData) => {
             passwordHash,
             role: customerRole._id,
         });
-        const obj = created.toObject();
-        delete obj.passwordHash;
-        obj.role = 'customer';
-        return obj;
+        const safe = sanitizeUser(created);
+        safe.role = 'customer';
+        return safe;
     } catch (error) {
         if (error.code === 11000) {
             const err = new Error('Conflict');
@@ -85,4 +90,4 @@ const verifyPassword = async (plainPassword, userDoc) => {
     return bcrypt.compare(plainPassword, userDoc.passwordHash);
 };
 
-export { createUser, findUserByEmail, findUserByUsername, verifyPassword };
+export { createUser, findUserByEmail, findUserByUsername, verifyPassword, sanitizeUser };
