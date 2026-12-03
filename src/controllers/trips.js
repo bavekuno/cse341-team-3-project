@@ -1,7 +1,7 @@
 import {
-    getAllTrips,
     getTripById,
     queryTripsPaginated,
+    getTripFilterOptions,
 } from '../models/trips.js';
 
 import { getDb } from '../db/connect.js';
@@ -29,6 +29,20 @@ const parsePositiveInt = (value, defaultValue, maxValue) => {
         return null;
     }
     return n;
+};
+
+const validateStringFilter = (value) => {
+    if (value === undefined || value === null || value === '') {
+        return { ok: true, value: undefined };
+    }
+    if (typeof value !== 'string') {
+        return { ok: false };
+    }
+    const trimmed = value.trim();
+    if (trimmed.length === 0) {
+        return { ok: false };
+    }
+    return { ok: true, value: trimmed };
 };
 
 export const listTripsPage = async (req, res, next) => {
@@ -79,10 +93,38 @@ export const getAllTripsApi = async (req, res) => {
             return res.status(400).json({ message: 'Invalid limit parameter. Use a positive integer up to 50.' });
         }
 
+        const regionCheck = validateStringFilter(req.query.region);
+        if (!regionCheck.ok) {
+            return res.status(400).json({ message: 'Invalid region parameter.' });
+        }
+        const seasonCheck = validateStringFilter(req.query.season);
+        if (!seasonCheck.ok) {
+            return res.status(400).json({ message: 'Invalid season parameter.' });
+        }
+
+        let qValue;
+        if (req.query.q !== undefined && req.query.q !== null && req.query.q !== '') {
+            if (typeof req.query.q !== 'string') {
+                return res.status(400).json({ message: 'Invalid q parameter.' });
+            }
+            const trimmedQ = req.query.q.trim();
+            if (trimmedQ.length === 0) {
+                return res.status(400).json({ message: 'Invalid q parameter.' });
+            }
+            if (trimmedQ.length > 100) {
+                return res.status(400).json({ message: 'q parameter must be 100 characters or fewer.' });
+            }
+            qValue = trimmedQ;
+        }
+
         const { data, total, totalPages } = await queryTripsPaginated({
             page: pageParsed,
             limit: limitParsed,
+            region: regionCheck.value,
+            season: seasonCheck.value,
+            q: qValue,
         });
+        const filterOptions = await getTripFilterOptions();
 
         const hasPrev = totalPages > 0 && pageParsed > 1;
         const hasNext = totalPages > 0 && pageParsed < totalPages;
@@ -95,6 +137,12 @@ export const getAllTripsApi = async (req, res) => {
             totalPages,
             hasPrev,
             hasNext,
+            filters: {
+                region: regionCheck.value ?? null,
+                season: seasonCheck.value ?? null,
+                q: qValue ?? null,
+            },
+            filterOptions,
         });
     } catch (error) {
         console.error('Failed to fetch trips:', error);

@@ -2,6 +2,22 @@
 <h1><%- title %></h1>
 
 <section class="trips-catalog">
+    <div class="trips-filters">
+        <label for="region-filter">Region
+            <select id="region-filter">
+                <option value="">All Regions</option>
+            </select>
+        </label>
+        <label for="season-filter">Season
+            <select id="season-filter">
+                <option value="">All Seasons</option>
+            </select>
+        </label>
+        <label for="trip-search">Search
+            <input id="trip-search" type="text" placeholder="Search name or description" maxlength="100">
+        </label>
+    </div>
+
     <div class="trips-state" id="trips-loading">Loading trips...</div>
     <div class="trips-state trips-error" id="trips-error" hidden></div>
     <div class="trips-state" id="trips-empty" hidden>No trips found.</div>

@@ -119,14 +119,12 @@ const apiLogin = async (req, res, next) => {
         const safeUser = buildSafeUserFromDoc(userDoc);
         req.session.regenerate((regenErr) => {
             if (regenErr) {
-                next(regenErr);
-                return;
+                return next(regenErr);
             }
             req.session.user = safeUser;
-            req.session.save((saveErr) => {
+            return req.session.save((saveErr) => {
                 if (saveErr) {
-                    next(saveErr);
-                    return;
+                    return next(saveErr);
                 }
                 return res.status(200).json({
                     user: {
@@ -184,14 +182,12 @@ const pageLogin = async (req, res, next) => {
         const safeUser = buildSafeUserFromDoc(userDoc);
         req.session.regenerate((regenErr) => {
             if (regenErr) {
-                next(regenErr);
-                return;
+                return next(regenErr);
             }
             req.session.user = safeUser;
-            req.session.save((saveErr) => {
+            return req.session.save((saveErr) => {
                 if (saveErr) {
-                    next(saveErr);
-                    return;
+                    return next(saveErr);
                 }
                 return res.redirect(safeReturnTo || '/');
             });
@@ -202,7 +198,7 @@ const pageLogin = async (req, res, next) => {
     }
 };
 
-const apiMe = async (req, res) => {
+const apiMe = (req, res) => {
     if (!req.session?.user) {
         return res.status(401).json({
             error: { code: 'unauthenticated', message: 'Authentication is required.' },
