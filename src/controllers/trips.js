@@ -1,10 +1,39 @@
-
 import {
     getAllTrips,
     getTripById,
+    queryTrips,
+    getTripFilterOptions,
 } from '../models/trips.js';
 
 import { getDb } from '../db/connect.js';
+
+const parsePositiveInt = (value, defaultValue, maxValue) => {
+    if (value === undefined || value === null || value === '') {
+        return defaultValue;
+    }
+    const n = Number(value);
+    if (!Number.isInteger(n) || n < 1) {
+        return null;
+    }
+    if (maxValue !== undefined && n > maxValue) {
+        return null;
+    }
+    return n;
+};
+
+const validateStringFilter = (value) => {
+    if (value === undefined || value === null || value === '') {
+        return { ok: true, value: undefined };
+    }
+    if (typeof value !== 'string') {
+        return { ok: false };
+    }
+    const trimmed = value.trim();
+    if (trimmed.length === 0) {
+        return { ok: false };
+    }
+    return { ok: true, value: trimmed };
+};
 
 export const listTripsPage = async (req, res, next) => {
     try {
@@ -23,13 +52,16 @@ export const tripDetailsPage = async (req, res, next) => {
         const details = await getTripById(tripId);
 
         if (!details) {
-            return res.status(404).send('Trip not found');
+            return res.status(404).render('errors/404', {
+                title: 'Page Not Found',
+                error: 'Trip not found',
+                stack: process.env.NODE_ENV?.toLowerCase() === 'development' ? new Error().stack : null,
+            });
         }
 
-        details.schedules = await getDb()
-            .collection('schedules')
-            .find({ tripId })
-            .toArray();
+        if (Array.isArray(details.operatingMonths)) {
+            details.operatingMonths = [...details.operatingMonths].sort((a, b) => a - b);
+        }
 
         return res.render('trips/details', {
             title: 'Trip Details',
@@ -42,8 +74,61 @@ export const tripDetailsPage = async (req, res, next) => {
 
 export const getAllTripsApi = async (req, res) => {
     try {
-        const trips = await getAllTrips();
-        return res.status(200).json(trips);
+        const pageParsed = parsePositiveInt(req.query.page, 1, undefined);
+        if (pageParsed === null) {
+            return res.status(400).json({ message: 'Invalid page parameter.' });
+        }
+        const limitParsed = parsePositiveInt(req.query.limit, 10, 50);
+        if (limitParsed === null) {
+            return res.status(400).json({ message: 'Invalid limit parameter.' });
+        }
+
+        const regionCheck = validateStringFilter(req.query.region);
+        if (!regionCheck.ok) {
+            return res.status(400).json({ message: 'Invalid region parameter.' });
+        }
+        const seasonCheck = validateStringFilter(req.query.season);
+        if (!seasonCheck.ok) {
+            return res.status(400).json({ message: 'Invalid season parameter.' });
+        }
+
+        let qValue;
+        if (req.query.q !== undefined && req.query.q !== null && req.query.q !== '') {
+            if (typeof req.query.q !== 'string') {
+                return res.status(400).json({ message: 'Invalid q parameter.' });
+            }
+            const trimmedQ = req.query.q.trim();
+            if (trimmedQ.length === 0) {
+                return res.status(400).json({ message: 'Invalid q parameter.' });
+            }
+            if (trimmedQ.length > 100) {
+                return res.status(400).json({ message: 'q parameter must be 100 characters or fewer.' });
+            }
+            qValue = trimmedQ;
+        }
+
+        const { data, total, totalPages } = await queryTrips({
+            page: pageParsed,
+            limit: limitParsed,
+            region: regionCheck.value,
+            season: seasonCheck.value,
+            q: qValue,
+        });
+        const filterOptions = await getTripFilterOptions();
+
+        return res.status(200).json({
+            data,
+            page: pageParsed,
+            limit: limitParsed,
+            total,
+            totalPages,
+            filters: {
+                region: regionCheck.value ?? null,
+                season: seasonCheck.value ?? null,
+                q: qValue ?? null,
+            },
+            filterOptions,
+        });
     } catch (error) {
         console.error('Failed to fetch trips:', error);
         return res.status(500).json({ message: 'Failed to retrieve trips' });
@@ -63,5 +148,39 @@ export const getTripByIdApi = async (req, res) => {
     } catch (error) {
         console.error('Failed to fetch trip:', error);
         return res.status(500).json({ message: 'Failed to retrieve trip' });
+    }
+};
+
+export const getTripSchedulesApi = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const trip = await getTripById(id);
+        if (!trip) {
+            return res.status(404).json({ message: 'Trip not found' });
+        }
+
+        let month;
+        if (req.query.month !== undefined && req.query.month !== null && req.query.month !== '') {
+            const m = Number(req.query.month);
+            if (!Number.isInteger(m) || m < 1 || m > 12) {
+                return res.status(400).json({ message: 'Invalid month parameter.' });
+            }
+            month = m;
+        }
+
+        const query = { tripId: id };
+        if (month !== undefined) {
+            query.month = month;
+        }
+
+        const schedules = await getDb()
+            .collection('schedules')
+            .find(query)
+            .toArray();
+
+        return res.status(200).json(schedules);
+    } catch (error) {
+        console.error('Failed to fetch schedules:', error);
+        return res.status(500).json({ message: 'Failed to retrieve schedules' });
     }
 };
