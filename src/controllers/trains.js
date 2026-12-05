@@ -65,9 +65,63 @@ export async function getAllTrains(req, res) {
             });
         }
 
+        let searchValue = '';
+        if (req.query.search !== undefined && req.query.search !== null) {
+            if (typeof req.query.search !== 'string') {
+                return res.status(400).json({
+                    error: 'Invalid search parameter',
+                    message: 'search must be a string',
+                });
+            }
+            searchValue = req.query.search.trim();
+            if (searchValue.length > 100) {
+                return res.status(400).json({
+                    error: 'Invalid search parameter',
+                    message: 'search must be 100 characters or fewer',
+                });
+            }
+        }
+
+        let sortBy = 'name';
+        if (req.query.sortBy !== undefined && req.query.sortBy !== null && req.query.sortBy !== '') {
+            if (typeof req.query.sortBy !== 'string') {
+                return res.status(400).json({
+                    error: 'Invalid sortBy parameter',
+                    message: 'sortBy must be one of name, type, maxSpeedKmh, capacity',
+                });
+            }
+            if (!['name', 'type', 'maxSpeedKmh', 'capacity'].includes(req.query.sortBy)) {
+                return res.status(400).json({
+                    error: 'Invalid sortBy parameter',
+                    message: 'sortBy must be one of name, type, maxSpeedKmh, capacity',
+                });
+            }
+            sortBy = req.query.sortBy;
+        }
+
+        let order = 'asc';
+        if (req.query.order !== undefined && req.query.order !== null && req.query.order !== '') {
+            if (typeof req.query.order !== 'string') {
+                return res.status(400).json({
+                    error: 'Invalid order parameter',
+                    message: 'order must be asc or desc',
+                });
+            }
+            if (req.query.order !== 'asc' && req.query.order !== 'desc') {
+                return res.status(400).json({
+                    error: 'Invalid order parameter',
+                    message: 'order must be asc or desc',
+                });
+            }
+            order = req.query.order;
+        }
+
         const { data, totalItems, totalPages } = await queryTrainsPaginated({
             page: pageParsed,
             limit: limitParsed,
+            search: searchValue || undefined,
+            sortBy,
+            order,
         });
 
         const hasNextPage = totalPages > 0 && pageParsed < totalPages;
@@ -82,6 +136,11 @@ export async function getAllTrains(req, res) {
                 totalPages,
                 hasNextPage,
                 hasPreviousPage,
+            },
+            query: {
+                search: searchValue,
+                sortBy,
+                order,
             },
         });
     } catch (error) {

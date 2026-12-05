@@ -34,6 +34,48 @@ const hookSeasonSorter = () => {
     }
 };
 
+const buildTrainsApiUrl = () => {
+    const params = new URLSearchParams(window.location.search);
+    const apiParams = new URLSearchParams();
+    const page = params.get('page');
+    const search = params.get('search');
+    const sortBy = params.get('sortBy');
+    const order = params.get('order');
+
+    if (page && /^[1-9]\d*$/.test(page)) {
+        apiParams.set('page', page);
+    }
+    apiParams.set('limit', '10');
+    if (search) {
+        apiParams.set('search', search);
+    }
+    if (sortBy) {
+        apiParams.set('sortBy', sortBy);
+    }
+    if (order) {
+        apiParams.set('order', order);
+    }
+    const qs = apiParams.toString();
+    return `/api/trains${qs ? `?${qs}` : ''}`;
+};
+
+const syncTrainsFormFromUrl = (searchInput, sortBySelect, orderSelect) => {
+    const params = new URLSearchParams(window.location.search);
+    const search = params.get('search') || '';
+    const sortBy = params.get('sortBy') || 'name';
+    const order = params.get('order') || 'asc';
+
+    if (searchInput) {
+        searchInput.value = search;
+    }
+    if (sortBySelect) {
+        sortBySelect.value = ['name', 'type', 'maxSpeedKmh', 'capacity'].includes(sortBy) ? sortBy : 'name';
+    }
+    if (orderSelect) {
+        orderSelect.value = order === 'desc' ? 'desc' : 'asc';
+    }
+};
+
 const hookTrainsCatalog = async () => {
     const listEl = document.getElementById('trains-list');
     const templateEl = document.getElementById('train-card-template');
@@ -44,13 +86,15 @@ const hookTrainsCatalog = async () => {
     const nextBtn = document.getElementById('trains-next');
     const pageInfoEl = document.getElementById('trains-page-info');
     const paginationEl = document.getElementById('trains-pagination');
+    const searchInput = document.getElementById('trains-search');
+    const sortBySelect = document.getElementById('trains-sortby');
+    const orderSelect = document.getElementById('trains-order');
 
     if (!listEl || !templateEl) {
         return;
     }
 
-    const loadTrains = async (page) => {
-        const p = page && Number.isInteger(page) && page >= 1 ? page : 1;
+    const loadTrains = async () => {
         if (loadingEl) {
             loadingEl.hidden = false;
         }
@@ -63,7 +107,7 @@ const hookTrainsCatalog = async () => {
         listEl.replaceChildren();
 
         try {
-            const response = await fetch(`/api/trains?page=${p}&limit=10`);
+            const response = await fetch(buildTrainsApiUrl());
             if (response.status === 400) {
                 let body = {};
                 try {
@@ -71,7 +115,8 @@ const hookTrainsCatalog = async () => {
                 } catch (parseErr) {
                     body = {};
                 }
-                throw new Error(body.message || 'Invalid pagination parameters');
+                const msg = body.message || body.error || 'Invalid request parameters';
+                throw new Error(msg);
             }
             if (!response.ok) {
                 throw new Error(`Failed to load trains (${response.status})`);
@@ -150,29 +195,80 @@ const hookTrainsCatalog = async () => {
         }
     };
 
-    const params = new URLSearchParams(window.location.search);
-    const initialPage = parseInt(params.get('page') || '1', 10);
-    await loadTrains(Number.isNaN(initialPage) || initialPage < 1 ? 1 : initialPage);
+    syncTrainsFormFromUrl(searchInput, sortBySelect, orderSelect);
+    await loadTrains();
+
+    const updateUrlAndReload = (mutateParams) => {
+        const url = new URL(window.location.href);
+        mutateParams(url.searchParams);
+        const newUrl = `${url.pathname}${url.searchParams.toString() ? `?${url.searchParams.toString()}` : ''}${url.hash}`;
+        window.history.replaceState({}, '', newUrl);
+        loadTrains();
+    };
+
+    if (searchInput) {
+        let searchTimer;
+        searchInput.addEventListener('input', () => {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(() => {
+                updateUrlAndReload((params) => {
+                    params.delete('page');
+                    const v = searchInput.value.trim();
+                    if (v) {
+                        params.set('search', v);
+                    } else {
+                        params.delete('search');
+                    }
+                });
+            }, 300);
+        });
+    }
+
+    if (sortBySelect) {
+        sortBySelect.addEventListener('change', () => {
+            updateUrlAndReload((params) => {
+                params.delete('page');
+                if (sortBySelect.value && sortBySelect.value !== 'name') {
+                    params.set('sortBy', sortBySelect.value);
+                } else {
+                    params.delete('sortBy');
+                }
+            });
+        });
+    }
+
+    if (orderSelect) {
+        orderSelect.addEventListener('change', () => {
+            updateUrlAndReload((params) => {
+                params.delete('page');
+                if (orderSelect.value && orderSelect.value !== 'asc') {
+                    params.set('order', orderSelect.value);
+                } else {
+                    params.delete('order');
+                }
+            });
+        });
+    }
 
     if (prevBtn) {
         prevBtn.addEventListener('click', () => {
-            const target = parseInt(prevBtn.dataset.page || '1', 10);
-            if (!prevBtn.disabled && target >= 1) {
-                const url = new URL(window.location.href);
-                url.searchParams.set('page', String(target));
-                window.history.pushState({}, '', url);
-                loadTrains(target);
+            const params = new URLSearchParams(window.location.search);
+            const current = parseInt(params.get('page') || '1', 10);
+            if (current > 1 && !prevBtn.disabled) {
+                updateUrlAndReload((p) => {
+                    p.set('page', String(current - 1));
+                });
             }
         });
     }
     if (nextBtn) {
         nextBtn.addEventListener('click', () => {
-            const target = parseInt(nextBtn.dataset.page || '2', 10);
+            const params = new URLSearchParams(window.location.search);
+            const current = parseInt(params.get('page') || '1', 10);
             if (!nextBtn.disabled) {
-                const url = new URL(window.location.href);
-                url.searchParams.set('page', String(target));
-                window.history.pushState({}, '', url);
-                loadTrains(target);
+                updateUrlAndReload((p) => {
+                    p.set('page', String(current + 1));
+                });
             }
         });
     }
