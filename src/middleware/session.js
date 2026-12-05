@@ -5,7 +5,8 @@ const MongoDBStore = connectMongoDBSession(session);
 const sessionLifetimeMs = 24 * 60 * 60 * 1000;
 
 const createSessionMiddleware = () => {
-    const secret = process.env.SESSION_SECRET;
+    const isTest = process.env.NODE_ENV === 'test' || process.env.VITEST === 'true';
+    const secret = process.env.SESSION_SECRET || (isTest ? 'test-only-session-secret-change-me' : undefined);
     const connectionString = process.env.MONGODB_URI;
     const databaseName = process.env.MONGODB_DB_NAME || 'practice';
 
@@ -14,6 +15,20 @@ const createSessionMiddleware = () => {
     }
 
     if (!connectionString) {
+        if (isTest) {
+            return session({
+                name: 'kizuna.sid',
+                secret,
+                resave: false,
+                saveUninitialized: false,
+                cookie: {
+                    httpOnly: true,
+                    sameSite: 'lax',
+                    secure: false,
+                    maxAge: sessionLifetimeMs,
+                },
+            });
+        }
         throw new Error('MONGODB_URI is required for session storage.');
     }
 
@@ -21,7 +36,7 @@ const createSessionMiddleware = () => {
         uri: connectionString,
         databaseName,
         collection: 'sessions',
-        expires: sessionLifetimeMs
+        expires: sessionLifetimeMs,
     });
 
     store.on('error', (error) => {
@@ -38,8 +53,8 @@ const createSessionMiddleware = () => {
             httpOnly: true,
             sameSite: 'lax',
             secure: process.env.NODE_ENV?.toLowerCase() === 'production',
-            maxAge: sessionLifetimeMs
-        }
+            maxAge: sessionLifetimeMs,
+        },
     });
 };
 
