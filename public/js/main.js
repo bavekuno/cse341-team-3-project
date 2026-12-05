@@ -1,9 +1,6 @@
 const hookRegionSorter = () => {
     const regionSelect = document.getElementById('region-filter');
-    if (regionSelect && regionSelect.tagName === 'SELECT' && regionSelect.options.length > 2) {
-        return;
-    }
-    if (regionSelect && regionSelect.tagName === 'SELECT') {
+    if (regionSelect) {
         regionSelect.addEventListener('change', () => {
             const selectedRegion = regionSelect.value;
             const url = new URL(window.location.href);
@@ -21,10 +18,7 @@ const hookRegionSorter = () => {
 
 const hookSeasonSorter = () => {
     const seasonSelect = document.getElementById('season-filter');
-    if (seasonSelect && seasonSelect.tagName === 'SELECT' && seasonSelect.options.length > 2) {
-        return;
-    }
-    if (seasonSelect && seasonSelect.tagName === 'SELECT') {
+    if (seasonSelect) {
         seasonSelect.addEventListener('change', () => {
             const selectedSeason = seasonSelect.value;
             const url = new URL(window.location.href);
@@ -462,15 +456,6 @@ const hookTripsCatalog = async () => {
 
         try {
             const response = await fetch(buildTripsApiUrl(), { signal });
-            if (response.status === 400) {
-                let body = {};
-                try {
-                    body = await response.json();
-                } catch (parseErr) {
-                    body = {};
-                }
-                throw new Error(body.message || 'Invalid search or filter.');
-            }
             if (!response.ok) {
                 throw new Error(`Failed to load trips (${response.status})`);
             }
@@ -478,8 +463,6 @@ const hookTripsCatalog = async () => {
             const trips = Array.isArray(payload.data) ? payload.data : [];
             const page = payload.page || 1;
             const totalPages = payload.totalPages || 0;
-            const hasPrev = Boolean(payload.hasPrev);
-            const hasNext = Boolean(payload.hasNext);
             const filterOptions = payload.filterOptions || { regions: [], seasons: [] };
 
             populateTripsFilterOptions(regionSelect, seasonSelect, filterOptions);
@@ -500,12 +483,10 @@ const hookTripsCatalog = async () => {
                     paginationEl.hidden = false;
                     pageInfoEl.textContent = `Page ${page} of ${totalPages}`;
                     if (prevBtn) {
-                        prevBtn.disabled = !hasPrev;
-                        prevBtn.dataset.page = String(Math.max(1, page - 1));
+                        prevBtn.disabled = page <= 1;
                     }
                     if (nextBtn) {
-                        nextBtn.disabled = !hasNext;
-                        nextBtn.dataset.page = String(page + 1);
+                        nextBtn.disabled = page >= totalPages;
                     }
                 }
             }
@@ -522,7 +503,7 @@ const hookTripsCatalog = async () => {
             }
             if (errorEl) {
                 errorEl.hidden = false;
-                errorEl.textContent = error.message || 'Unable to load trips right now. Please try again in a moment.';
+                errorEl.textContent = 'Unable to load trips right now. Please try again in a moment.';
             }
         }
     };
