@@ -4,6 +4,7 @@ import { initializeDatabase } from '../src/db/initialize.js';
 
 const connectionString = inject('MONGODB_TEST_URI');
 
+
 process.env.MONGODB_URI = connectionString;
 process.env.MONGODB_DB_NAME = 'kizuna-rail-test';
 process.env.SESSION_SECRET = 'test-only-session-secret-change-me';
