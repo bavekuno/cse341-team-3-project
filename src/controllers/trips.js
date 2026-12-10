@@ -1,6 +1,7 @@
 import {
     getAllTrips,
     getTripById,
+    getTripFilterOptions,
     queryTripsPaginated,
 } from '../models/trips.js';
 
@@ -72,16 +73,62 @@ export const getAllTripsApi = async (req, res) => {
     try {
         const pageParsed = parsePositiveInt(req.query.page, DEFAULT_PAGE, undefined);
         if (pageParsed === null) {
-            return res.status(400).json({ message: 'Invalid page parameter. Use a positive integer.' });
+            return res.status(400).json({ error: 'Invalid page parameter. Use a positive integer.' });
         }
         const limitParsed = parsePositiveInt(req.query.limit, DEFAULT_LIMIT, MAX_LIMIT);
         if (limitParsed === null) {
-            return res.status(400).json({ message: 'Invalid limit parameter. Use a positive integer up to 50.' });
+            return res.status(400).json({ error: 'Invalid limit parameter. Use a positive integer up to 50.' });
+        }
+
+        const filterOptions = await getTripFilterOptions();
+
+        const regionRaw = req.query.region;
+        let region;
+        if (regionRaw !== undefined && regionRaw !== null && regionRaw !== '') {
+            if (typeof regionRaw !== 'string' || regionRaw.trim() === '') {
+                return res.status(400).json({ error: 'Invalid region parameter.' });
+            }
+            region = regionRaw.trim();
+            if (!filterOptions.regions.includes(region)) {
+                return res.status(400).json({ error: 'Invalid region parameter.' });
+            }
+        }
+
+        const seasonRaw = req.query.season;
+        let season;
+        if (seasonRaw !== undefined && seasonRaw !== null && seasonRaw !== '') {
+            if (typeof seasonRaw !== 'string' || seasonRaw.trim() === '') {
+                return res.status(400).json({ error: 'Invalid season parameter.' });
+            }
+            season = seasonRaw.trim();
+            if (!filterOptions.seasons.includes(season)) {
+                return res.status(400).json({ error: 'Invalid season parameter.' });
+            }
+        }
+
+        const qRaw = req.query.q;
+        let q;
+        if (qRaw !== undefined && qRaw !== null && qRaw !== '') {
+            if (typeof qRaw !== 'string') {
+                return res.status(400).json({ error: 'Invalid q parameter.' });
+            }
+            const trimmedQ = qRaw.trim();
+            if (trimmedQ.length === 0) {
+                q = undefined;
+            } else {
+                if (trimmedQ.length > 100) {
+                    return res.status(400).json({ error: 'Invalid q parameter.' });
+                }
+                q = trimmedQ;
+            }
         }
 
         const { data, total, totalPages } = await queryTripsPaginated({
             page: pageParsed,
             limit: limitParsed,
+            region,
+            season,
+            q,
         });
 
         const hasPrev = totalPages > 0 && pageParsed > 1;
@@ -95,10 +142,16 @@ export const getAllTripsApi = async (req, res) => {
             totalPages,
             hasPrev,
             hasNext,
+            filters: {
+                region: region ?? null,
+                season: season ?? null,
+                q: q ?? null,
+            },
+            filterOptions,
         });
     } catch (error) {
         console.error('Failed to fetch trips:', error);
-        return res.status(500).json({ message: 'Failed to retrieve trips' });
+        return res.status(500).json({ error: 'Failed to retrieve trips' });
     }
 };
 
@@ -108,13 +161,13 @@ export const getTripByIdApi = async (req, res) => {
         const trip = await getTripById(id);
 
         if (!trip) {
-            return res.status(404).json({ message: 'Trip not found' });
+            return res.status(404).json({ error: 'Trip not found' });
         }
 
         return res.status(200).json(trip);
     } catch (error) {
         console.error('Failed to fetch trip:', error);
-        return res.status(500).json({ message: 'Failed to retrieve trip' });
+        return res.status(500).json({ error: 'Failed to retrieve trip' });
     }
 };
 
@@ -123,14 +176,14 @@ export const getTripSchedulesApi = async (req, res) => {
         const { id } = req.params;
         const trip = await getTripById(id);
         if (!trip) {
-            return res.status(404).json({ message: 'Trip not found' });
+            return res.status(404).json({ error: 'Trip not found' });
         }
 
         let month;
         if (req.query.month !== undefined && req.query.month !== null && req.query.month !== '') {
             const m = Number(req.query.month);
             if (!Number.isInteger(m) || m < 1 || m > 12) {
-                return res.status(400).json({ message: 'Invalid month parameter.' });
+                return res.status(400).json({ error: 'Invalid month parameter.' });
             }
             month = m;
         }
@@ -148,6 +201,6 @@ export const getTripSchedulesApi = async (req, res) => {
         return res.status(200).json(schedules);
     } catch (error) {
         console.error('Failed to fetch schedules:', error);
-        return res.status(500).json({ message: 'Failed to retrieve schedules' });
+        return res.status(500).json({ error: 'Failed to retrieve schedules' });
     }
 };
